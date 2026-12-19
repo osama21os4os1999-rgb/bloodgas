@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Blood Gas Analyzer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f6f7;--card:#fff;--ink:#12262b;--mute:#5d7177;--line:#d5dfe2;--ok:#1b8a5a;--warn:#c98a00;--bad:#c93a3a;--acc:#0f6b7a}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1a1e;--card:#15262b;--ink:#e6f0f2;--mute:#8fa6ac;--line:#25393f;--ok:#3fcf8e;--warn:#e8b53a;--bad:#ff6b6b;--acc:#4cc3d6}}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Tajawal","Segoe UI",Tahoma,sans-serif;line-height:1.6}
+main{max-width:520px;margin:0 auto;padding:16px 16px 110px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:1.3rem;margin:8px 0 2px}
+h2{font-size:1rem;margin:0 0 6px}
+.sub,.note{color:var(--mute);font-size:.85rem;margin:0 0 14px}
+.note{margin:8px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.two{grid-template-columns:1fr 1fr}
+label{display:block;font-size:.85rem;color:var(--mute);margin-bottom:4px}
+input{width:100%;font:inherit;font-size:1.15rem;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);text-align:center;direction:ltr}
+input:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+button{font:inherit;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.ic{font-size:1.1rem;min-width:44px;min-height:44px}
+.status{border-radius:14px;padding:16px;margin-bottom:14px;color:#fff;font-weight:700;font-size:1.1rem}
+.status small{display:block;font-weight:400}
+.l0{background:var(--ok)}.l1{background:var(--warn);color:#1d1500}.l2{background:var(--bad)}
+.l2.pulse{animation:pl 1s ease-in-out 4}
+@keyframes pl{50%{opacity:.55}}
+table{width:100%;border-collapse:collapse}
+td{padding:8px 4px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+td:last-child{text-align:end;font-weight:700}
+.n{color:var(--ok)}.a{color:var(--bad)}
+canvas{width:100%;height:150px;display:block}
+.fab{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:64px;height:64px;border-radius:50%;border:0;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.3);padding:0}
+.fab svg{width:30px;height:30px}.fab.busy svg{animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toast{position:fixed;left:96px;right:16px;bottom:calc(24px + env(safe-area-inset-bottom,0px));background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:.85rem}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1 data-i="title"></h1><p class="sub" data-i="sub"></p></div>
+  <div class="btns" style="margin:0"><button class="ic" id="snd" aria-label="alerts"></button><button class="ic" id="lang" aria-label="language"></button></div>
+</header>
+
+<div class="card">
+  <div class="row">
+    <div><label for="ph">pH</label><input id="ph" type="number" step="0.01" inputmode="decimal" value="7.40"></div>
+    <div><label for="co2">PaCO₂ (mmHg)</label><input id="co2" type="number" step="1" inputmode="decimal" value="40"></div>
+    <div><label for="o2">PaO₂ (mmHg)</label><input id="o2" type="number" step="1" inputmode="decimal" value="95"></div>
+  </div>
+  <div class="btns">
+    <button data-p="7.40,40,95" data-i="p_n"></button><button data-p="7.25,60,70" data-i="p_ra"></button>
+    <button data-p="7.20,30,95" data-i="p_ma"></button><button data-p="7.55,28,95" data-i="p_rk"></button>
+    <button data-p="7.52,48,90" data-i="p_mk"></button>
+  </div>
+</div>
+
+<div class="card">
+  <h2 data-i="recv_h"></h2>
+  <div class="row two">
+    <div><label for="chid">Channel ID</label><input id="chid" type="text" inputmode="numeric" placeholder="1234567"></div>
+    <div><label for="rkey" data-i="rkey"></label><input id="rkey" type="text" data-ph="rkey_ph"></div>
+  </div>
+  <div class="btns"><button id="live" data-i="start"></button></div>
+  <p class="note" id="lnk"></p>
+</div>
+
+<div class="card">
+  <h2 data-i="send_h"></h2>
+  <label for="wkey" data-i="wkey"></label><input id="wkey" type="text" data-ph="wkey_ph">
+  <div class="btns"><button id="tomat" data-i="sendbtn"></button></div>
+  <p class="note" id="sendmsg"></p>
+</div>
+
+<div id="status" class="status l0"></div>
+<div class="card"><h2 data-i="res_h"></h2><table id="tbl"></table></div>
+
+<div class="card">
+  <h2 data-i="log_h"></h2>
+  <canvas id="cv" width="480" height="150"></canvas>
+  <div class="btns"><button id="save" data-i="save"></button><button id="clr" data-i="clear"></button></div>
+  <p class="note" data-i="lognote"></p>
+</div>
+</main>
+<div class="toast" id="toast"></div>
+<button class="fab" id="fab" aria-label="MATLAB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg></button>
+
+<script>
+const $=id=>document.getElementById(id);
+const T={
+ar:{title:'محلل غازات الدم',sub:'أدخل القيم وستظهر النتيجة فورًا',p_n:'طبيعي',p_ra:'حماض تنفسي',p_ma:'حماض أيضي',p_rk:'قلاء تنفسي',p_mk:'قلاء أيضي',
+recv_h:'الربط مع MATLAB',rkey:'Read API Key (اختياري)',rkey_ph:'للقنوات الخاصة',start:'بدء الاستقبال من MATLAB',stop:'إيقاف الاستقبال',notconn:'غير متصل',stopped:'متوقف',enterid:'أدخل Channel ID أولًا',connected:'متصل — آخر قراءة: ',failed:'تعذر الاتصال: ',nodata:'لا توجد بيانات',
+send_h:'إرسال القيم إلى MATLAB / Simulink',wkey:'Write API Key للقناة الثانية (App to MATLAB)',wkey_ph:'16 حرفًا',sendbtn:'إرسال القيم إلى MATLAB',sendhint:'يرسل القيم الظاهرة في الحقول بالأعلى',sending:'جارٍ الإرسال...',sent:'تم الإرسال، رقم ',needkey:'ضع Write API Key صحيحًا (16 حرفًا)',needvals:'أدخل القيم الثلاث أولًا',waitn:'انتظر قليلًا (حد ThingSpeak): ',sendfail:'تعذر الإرسال: ',
+res_h:'النتائج',abn:'غير طبيعي',nor:'طبيعي',hco3:'HCO₃⁻ المحسوب',sev:'الشدة',dcode:'رمز الاضطراب',main:'إنذار رئيسي',yes:'نعم',no:'لا',validl:'صلاحية البيانات',valid:'صالحة',invalid:'غير صالحة',
+lvl:'مستوى الإنذار: ',l0:'طبيعي',l1:'تنبيه',l2:'خطر',badh:'بيانات غير صالحة، راجع القيم',badsub:'القيم خارج النطاق المسموح',enter3:'أدخل القيم الثلاث',
+d0:'طبيعي',d1:'حماض تنفسي',d2:'حماض أيضي',d3:'قلاء تنفسي',d4:'قلاء أيضي',d5:'اضطراب مختلط',
+log_h:'سجل القياسات',save:'حفظ القياس',clear:'مسح السجل',logmin:'احفظ قياسين على الأقل',lognote:'الأزرق pH (×10) والأحمر PaCO₂ والأخضر PaO₂. للتوضيح فقط وليس بديلًا عن التقييم الطبي.',hint:'اضغط الأيقونة لجلب آخر قراءة من MATLAB',fetching:'جارٍ جلب القراءة...',alarm:'إنذار أحمر!'},
+en:{title:'Blood Gas Analyzer',sub:'Enter the values and the result appears instantly',p_n:'Normal',p_ra:'Resp. acidosis',p_ma:'Metabolic acidosis',p_rk:'Resp. alkalosis',p_mk:'Metabolic alkalosis',
+recv_h:'MATLAB link',rkey:'Read API Key (optional)',rkey_ph:'for private channels',start:'Start receiving from MATLAB',stop:'Stop receiving',notconn:'Not connected',stopped:'Stopped',enterid:'Enter the Channel ID first',connected:'Connected, last reading: ',failed:'Connection failed: ',nodata:'No data',
+send_h:'Send values to MATLAB / Simulink',wkey:'Write API Key of the 2nd channel (App to MATLAB)',wkey_ph:'16 characters',sendbtn:'Send values to MATLAB',sendhint:'Sends the values shown in the fields above',sending:'Sending...',sent:'Sent, entry ',needkey:'Enter a valid Write API Key (16 characters)',needvals:'Enter all three values first',waitn:'Please wait (ThingSpeak limit): ',sendfail:'Send failed: ',
+res_h:'Results',abn:'Abnormal',nor:'Normal',hco3:'Calculated HCO₃⁻',sev:'Severity',dcode:'Disorder code',main:'Main alarm',yes:'Yes',no:'No',validl:'Data validity',valid:'Valid',invalid:'Invalid',
+lvl:'Alarm level: ',l0:'Normal',l1:'Caution',l2:'Danger',badh:'Invalid data, check the values',badsub:'Values outside the allowed range',enter3:'Enter all three values',
+d0:'Normal',d1:'Respiratory acidosis',d2:'Metabolic acidosis',d3:'Respiratory alkalosis',d4:'Metabolic alkalosis',d5:'Mixed disorder',
+log_h:'Measurement log',save:'Save reading',clear:'Clear log',logmin:'Save at least two readings',lognote:'Blue = pH (×10), red = PaCO₂, green = PaO₂. For illustration only, not a substitute for clinical assessment.',hint:'Tap the icon to fetch the latest MATLAB reading',fetching:'Fetching reading...',alarm:'Red alarm!'}};
+let L='ar',alerts=true,log=[],timer=null,lastSent=0,lastEntry=null,msgs={};
+try{L=localStorage.getItem('lang')||'ar';alerts=localStorage.getItem('alerts')!=='0';}catch(e){}
+const t=k=>(T[L][k]!==undefined?T[L][k]:k);
+function setMsg(id,k,x){msgs[id]=[k,x||''];$(id).textContent=t(k)+(x||'');}
+function applyLang(){
+  document.documentElement.lang=L;document.documentElement.dir=L==='ar'?'rtl':'ltr';document.title=t('title');
+  document.querySelectorAll('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));
+  document.querySelectorAll('[data-ph]').forEach(e=>e.placeholder=t(e.dataset.ph));
+  $('lang').textContent=L==='ar'?'EN':'ع';$('snd').textContent=alerts?'🔔':'🔕';
+  $('live').textContent=t(timer?'stop':'start');
+  for(const id in msgs)setMsg(id,msgs[id][0],msgs[id][1]);
+  render(false);draw();
+}
+function analyze(pH,co2,o2){
+  const valid=pH>=6.8&&pH<=7.8&&co2>=10&&co2<=100&&o2>=0&&o2<=500;
+  const phF=pH<7.35||pH>7.45,coF=co2<35||co2>45,oF=o2<80,sev=phF+coF+oF;
+  const hco3=0.03*co2*Math.pow(10,pH-6.1);let d=0;
+  if(pH<7.35){if(co2>45&&hco3<22)d=5;else if(co2>45)d=1;else if(hco3<22)d=2;else d=5;}
+  else if(pH>7.45){if(co2<35&&hco3>26)d=5;else if(co2<35)d=3;else if(hco3>26)d=4;else d=5;}
+  let al=sev===0?0:sev===1?1:2;if(!valid)al=2;
+  return {valid,phF,coF,oF,sev,alarm:al>0,hco3,d,al};
+}
+function render(){
+  const pH=parseFloat($('ph').value),co2=parseFloat($('co2').value),o2=parseFloat($('o2').value),st=$('status');
+  if([pH,co2,o2].some(isNaN)){st.className='status l2';st.textContent=t('enter3');$('tbl').innerHTML='';return -1;}
+  const r=analyze(pH,co2,o2);
+  st.className='status l'+r.al;
+  st.innerHTML=(r.valid?t('lvl')+t('l'+r.al):t('badh'))+'<small>'+(r.valid?t('d'+r.d):t('badsub'))+'</small>';
+  const f=b=>b?'<span class="a">'+t('abn')+'</span>':'<span class="n">'+t('nor')+'</span>';
+  const row=(a,b)=>'<tr><td>'+a+'</td><td>'+b+'</td></tr>';
+  $('tbl').innerHTML=row('pH',f(r.phF))+row('PaCO₂',f(r.coF))+row('PaO₂',f(r.oF))+row(t('hco3'),'<span dir="ltr">'+r.hco3.toFixed(1)+' mEq/L</span>')+
+    row(t('sev'),r.sev+' / 3')+row(t('dcode'),r.d)+row(t('main'),r.alarm?'<span class="a">'+t('yes')+'</span>':'<span class="n">'+t('no')+'</span>')+
+    row(t('validl'),r.valid?t('valid'):t('invalid'));
+  return r.al;
+}
+/* ---- alerts: sound + vibration on red alarm ---- */
+let ac=null;
+function unlock(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(ac&&ac.state==='suspended')ac.resume();}
+document.addEventListener('pointerdown',unlock);
+function alarmNow(){
+  if(!alerts)return;
+  $('status').classList.add('pulse');setTimeout(()=>$('status').classList.remove('pulse'),4200);
+  try{if(navigator.vibrate)navigator.vibrate([400,150,400,150,400]);}catch(e){}
+  if(!ac)return;
+  for(let i=0;i<3;i++){
+    const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+i*.4;
+    o.type='square';o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(ac.destination);o.start(s);o.stop(s+.22);
+  }
+}
+const check=()=>{if(render()===2)alarmNow();};
+/* ---- log chart ---- */
+function draw(){
+  const c=$('cv'),x=c.getContext('2d'),W=c.width,H=c.height,cs=getComputedStyle(document.documentElement);
+  x.clearRect(0,0,W,H);x.strokeStyle=cs.getPropertyValue('--line');x.lineWidth=1;
+  for(let i=0;i<=4;i++){x.beginPath();x.moveTo(0,i*H/4);x.lineTo(W,i*H/4);x.stroke();}
+  if(log.length<2){x.fillStyle=cs.getPropertyValue('--mute');x.font='14px sans-serif';x.textAlign='center';x.fillText(t('logmin'),W/2,H/2);return;}
+  [[l=>l[0]*10,'#0f8fb5',60,80],[l=>l[1],'#c93a3a',0,100],[l=>l[2],'#1b8a5a',0,200]].forEach(([fn,col,lo,hi])=>{
+    x.strokeStyle=col;x.lineWidth=2;x.beginPath();
+    log.forEach((l,i)=>{const px=i*(W-10)/(log.length-1)+5,py=H-5-(fn(l)-lo)/(hi-lo)*(H-10);i?x.lineTo(px,py):x.moveTo(px,py);});x.stroke();});
+}
+/* ---- MATLAB receive ---- */
+async function pull(){
+  const id=$('chid').value.trim(),key=$('rkey').value.trim();
+  try{
+    const r=await fetch('https://api.thingspeak.com/channels/'+encodeURIComponent(id)+'/feeds/last.json'+(key?'?api_key='+encodeURIComponent(key):''));
+    if(!r.ok)throw new Error(r.status);
+    const d=await r.json(),a=parseFloat(d.field1),b=parseFloat(d.field2),c=parseFloat(d.field3);
+    if([a,b,c].some(isNaN))throw new Error(t('nodata'));
+    $('ph').value=a;$('co2').value=b;$('o2').value=c;
+    const fresh=d.entry_id!==lastEntry;lastEntry=d.entry_id;
+    if(fresh){check();log.push([a,b,c]);if(log.length>30)log.shift();draw();}else render();
+    setMsg('lnk','connected',d.created_at||'');
+  }catch(e){setMsg('lnk','failed',e.message);}
+}
+$('live').onclick=()=>{
+  if(timer){clearInterval(timer);timer=null;$('live').textContent=t('start');setMsg('lnk','stopped');return;}
+  if(!$('chid').value.trim()){setMsg('lnk','enterid');return;}
+  pull();timer=setInterval(pull,15000);$('live').textContent=t('stop');
+};
+$('fab').onclick=async()=>{
+  if(!$('chid').value.trim()){setMsg('toast','enterid');$('chid').scrollIntoView({behavior:'smooth',block:'center'});$('chid').focus();return;}
+  $('fab').classList.add('busy');setMsg('toast','fetching');
+  await pull();$('fab').classList.remove('busy');setMsg('toast',$('lnk').textContent);
+};
+/* ---- send to MATLAB ---- */
+$('tomat').onclick=async()=>{
+  const key=$('wkey').value.trim(),a=parseFloat($('ph').value),b=parseFloat($('co2').value),c=parseFloat($('o2').value);
+  if(key.length!==16)return setMsg('sendmsg','needkey');
+  if([a,b,c].some(isNaN))return setMsg('sendmsg','needvals');
+  const w=16000-(Date.now()-lastSent);
+  if(w>0)return setMsg('sendmsg','waitn',Math.ceil(w/1000)+' s');
+  setMsg('sendmsg','sending');
+  try{
+    const r=await fetch('https://api.thingspeak.com/update?api_key='+encodeURIComponent(key)+'&field1='+a+'&field2='+b+'&field3='+c);
+    const x=(await r.text()).trim();
+    if(!r.ok||x==='0')throw new Error('rejected');
+    lastSent=Date.now();setMsg('sendmsg','sent',x);
+  }catch(e){setMsg('sendmsg','sendfail',e.message);}
+};
+/* ---- wiring ---- */
+['ph','co2','o2'].forEach(id=>{$(id).addEventListener('input',()=>render());$(id).addEventListener('change',check);});
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const v=b.dataset.p.split(',');$('ph').value=v[0];$('co2').value=v[1];$('o2').value=v[2];check();});
+$('save').onclick=()=>{log.push([+$('ph').value,+$('co2').value,+$('o2').value]);if(log.length>30)log.shift();draw();};
+$('clr').onclick=()=>{log=[];draw();};
+$('lang').onclick=()=>{L=L==='ar'?'en':'ar';try{localStorage.setItem('lang',L)}catch(e){}applyLang();};
+$('snd').onclick=()=>{alerts=!alerts;try{localStorage.setItem('alerts',alerts?'1':'0')}catch(e){}$('snd').textContent=alerts?'🔔':'🔕';if(alerts)alarmNow();};
+['chid','rkey','wkey'].forEach(k=>{try{$(k).value=localStorage.getItem(k)||'';}catch(e){}$(k).addEventListener('input',()=>{try{localStorage.setItem(k,$(k).value)}catch(e){}});});
+setMsg('lnk','notconn');setMsg('sendmsg','sendhint');setMsg('toast','hint');
+applyLang();
+</script>
+</body>
+</html>
