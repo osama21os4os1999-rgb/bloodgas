@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>Blood Gas Analyzer</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f6b7a">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f6f7;--card:#fff;--ink:#12262b;--mute:#5d7177;--line:#d5dfe2;--ok:#1b8a5a;--warn:#c98a00;--bad:#c93a3a;--acc:#0f6b7a}
@@ -217,6 +220,7 @@ $('snd').onclick=()=>{alerts=!alerts;try{localStorage.setItem('alerts',alerts?'1
 ['chid','rkey','wkey'].forEach(k=>{try{$(k).value=localStorage.getItem(k)||'';}catch(e){}$(k).addEventListener('input',()=>{try{localStorage.setItem(k,$(k).value)}catch(e){}});});
 setMsg('lnk','notconn');setMsg('sendmsg','sendhint');setMsg('toast','hint');
 applyLang();
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){});}
 </script>
 </body>
 </html>
